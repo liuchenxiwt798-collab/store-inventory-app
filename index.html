@@ -1,21 +1,379 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>门店进销存 · 微信记账</title>
-<style>
-:root{font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#173138;background:#eff5f4;--teal:#126756;--line:#dce8e5}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}header{background:#103c3c;color:#fff;padding:28px max(16px,calc((100vw - 820px)/2)) 28px}h1{margin:2px 0 4px;font-size:clamp(25px,5vw,36px)}header p{margin:0;color:#c7e7df}.eyebrow{letter-spacing:.17em;font-size:12px;font-weight:700;color:#9fdfcf}.wrap{max-width:852px;margin:auto;padding:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 4px 16px #19474508}h2{margin:0 0 10px;font-size:20px}label{display:block;font-weight:650;margin-bottom:4px}textarea,input,select{width:100%;border:1px solid #b4ccc6;border-radius:10px;color:inherit;background:white;padding:9px 11px}textarea{background:#f8fcfb;min-height:132px;resize:vertical}input:focus,button:focus-visible,textarea:focus,select:focus{outline:2px solid #138773;outline-offset:2px}.hint{font-size:14px;color:#4a6969;margin:6px 0 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #a9c6be;background:#fff;color:#184d43;border-radius:10px;padding:8px 13px;font-weight:650;cursor:pointer}button.primary{color:#fff;background:var(--teal);border-color:var(--teal)}button[disabled]{opacity:.55;cursor:not-allowed}details{margin-top:10px}summary{cursor:pointer;color:#395a58}.error{color:#a3321d;font-weight:600}.ok{color:#126756;font-weight:600}.rows{padding:0;margin:4px 0;list-style:none}.rows li{display:flex;justify-content:space-between;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.rows li:first-child{border-top:0}.name{font-weight:620;overflow-wrap:anywhere}.sub{display:block;color:#526d6b;font-size:13px}.num{font-variant-numeric:tabular-nums;flex-shrink:0}.positive{color:#086a52}.negative{color:#9d3a27}.meta{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.meta h2{margin:0}.selectbox{min-width:140px;max-width:240px}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.count{font-size:13px;color:#48625e}.inlineMeta{margin:6px 0 10px}.empty{color:#57706e;margin:8px 0}.more{font-size:14px}.panel[hidden],[hidden]{display:none!important}.foot{font-size:13px;color:#48625e}@media(max-width:650px){.split{grid-template-columns:1fr;gap:0}.wrap{padding:12px}.panel{padding:13px}.actions .primary{flex:1}}
-</style></head><body>
-<header><div class="eyebrow">门店记账</div><h1>门店进销存</h1><p>粘贴微信消息，核对后记账。不预装商品资料。</p></header>
-<main class="wrap">
-<section class="panel"><div class="meta"><strong>当前账本</strong><select class="selectbox" id="books" aria-label="当前账本"></select></div><p id="bookNote" class="hint">记录只保存在当前浏览器。</p></section>
-<section class="panel"><h2>导入微信记录</h2><label for="wechatText">微信消息正文</label><textarea id="wechatText" maxlength="18000" placeholder="把微信群原文整段粘贴到这里，保留标题和换行。"></textarea>
-<p class="hint">支持带「来货」「发货」标题的原文。系统按消息里的商品描述记账，首次入库可建档。</p>
-<div class="grid"><div><label for="wechatDay">备用日期（北京）</label><input id="wechatDay" type="date"></div><div><label for="wechatWho">经手人</label><input id="wechatWho" maxlength="18" placeholder="录入人"></div></div>
-<details><summary>可选：区分内容相同的不同批次</summary><label for="wechatRef">批次编号</label><input id="wechatRef" maxlength="40"></details>
-<div class="actions"><button class="primary" id="read">识别并预览</button></div><p id="notice" role="alert" hidden></p></section>
-<section class="panel" id="review" hidden><div class="meta"><h2 tabindex="-1" id="reviewTitle">确认本次记账</h2><span id="reviewMeta" class="count"></span></div><ul id="reviewRows" class="rows"></ul><p id="reviewError" class="error" role="alert" hidden></p><div class="actions"><button id="back">返回编辑</button><button class="primary" id="apply">确认更新库存</button></div></section>
-<div class="split"><section class="panel"><div class="meta"><h2>库存</h2><span class="count" id="stockCount"></span></div><label for="search" class="hint">按商品描述查库存</label><input id="search" type="search" placeholder="例如：床架、利是封"><p class="empty" id="stockEmpty" hidden>没有符合条件的库存记录。</p><ul class="rows" id="stockRows"></ul><button class="more" id="moreStock" hidden>显示更多</button></section>
-<section class="panel"><div class="meta"><h2>出入库流水</h2><span class="count" id="flowCount"></span></div><p class="hint inlineMeta">按北京时间显示</p><p class="empty" id="flowEmpty" hidden>还没有出入库记录。</p><ul class="rows" id="flowRows"></ul><button class="more" id="moreFlow" hidden>显示更多</button></section></div>
-<section class="panel foot"><strong>本机备份</strong><p>备份包含当前浏览器内的所有账本和流水。请妥善保管，不要发到公开仓库。</p><button id="backup">下载完整账本备份</button></section>
-</main><script>function hasFinancialText(value,mode) {
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#235ee7"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'; object-src 'none'">
+<title>门店进销存 · 快捷工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23235ee7' rx='11'/%3E%3Cpath d='M7 15L20 8L33 15L20 22Z M7 21L20 28L33 21 M7 27L20 34L33 27' stroke='white' fill='none' stroke-width='2.3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}
+:root{font:16px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#192236;background:#f3f5f9;font-synthesis:none;--sub:#637084;--primary:#235ee7;--line:#e5e9f0;--ink:#192236;--paper:white;--bg:#f4f6fa;--green:#006e50;--red:#af3b1e;--chip:#e9effd;--shade:0 4px 20px #16214908}
+body,h1,h2,h3,p,dl,dd{margin:0}
+body{background:radial-gradient(100% 120% at 0 10%,#eaf0fc66,transparent 70%),#f2f4f8;min-height:100vh;min-height:100dvh}
+button,input,select,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+button,a,.upload label{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:0;padding:0;background:none;text-decoration:none;min-inline-size:0;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+button:not(:disabled):active,a:active,.upload label:active{opacity:.78;transform:scale(.988)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.scroller:focus-visible,.upload label:focus-within{outline:3px solid #5994fc;outline-offset:-3px}
+svg{flex:none;display:block}
+b,strong,h1,h2,h3{font-weight:700}
+h2{font-size:1.25rem}h3{font-size:1.09rem}
+img{display:block;max-width:100%}small{font-size:.8rem;font-weight:500}
+.sr{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.wrap{width:min(1160px,92%);margin-inline:auto}
+#top{background:#fff;border-bottom:1px solid #e4e8ef}
+.bar,.brand,.actions,.rowtitle,.intitle,.skyhead,.skyhead h2,.lineItem,.searchRow,.search,.modalHead,.counter,.previewTotal{display:flex;align-items:center}
+.bar,.rowtitle,.intitle,.modalHead,.counter,.previewTotal{justify-content:space-between}
+.bar{min-height:74px;gap:12px}
+.brand{gap:12px;white-space:nowrap}
+.mark,.nav .add span,.upload>span{display:grid;place-items:center}
+.mark{background:#245fea;border-radius:12px;width:39px;height:39px;color:white;box-shadow:0 4px 10px #2664ee24}
+.brand h1{font-size:1.32rem;letter-spacing:.015em;font-weight:750}
+.brandtag{margin-left:4px;padding-left:16px;border-left:1px solid #dbe0e9;color:#687386;font-size:.95rem}
+.actions{gap:12px}
+.primary,.secondary,.pickin,.pickout{min-height:42px;padding:8px 17px;border-radius:11px;font-weight:600;font-size:.91rem;line-height:1.35}
+.secondary{background:var(--paper);border:1px solid var(--line);color:var(--ink)}
+.primary{background:var(--primary);color:var(--on,#fff)}
+.badge{font-size:.89rem;gap:7px;min-height:40px;color:#5c697e;margin-right:10px}
+.dot{background:#12b37e;border-radius:100%}.dot{width:8px;height:8px;box-shadow:0 0 0 4px #e0f7ef;margin-inline:4px}
+.device{min-height:0;background:var(--bg);color:var(--ink);border-radius:26px;box-shadow:0 0 0 1px #1423480a,0 10px 30px -6px #33436217,0 3px 8px #33436207;overflow:clip;isolation:isolate;display:flex;flex-direction:column;flex:1;container-type:inline-size}
+.scroller{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:12px}
+.scroller::-webkit-scrollbar,.cats::-webkit-scrollbar{display:none}
+.nav{min-height:70px;padding:6px 8px calc(7px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:1px solid var(--line);display:flex;align-items:stretch;flex:none;position:relative}
+.nav button{color:var(--sub);font-size:.81rem;flex:1;flex-direction:column;gap:3px;line-height:1.4}
+.nav button[aria-current]{color:var(--primary);font-weight:700}
+.nav button[aria-current] svg{stroke-width:2.45}
+.icon{min-width:44px;height:44px;border-radius:12px}
+.quiet{min-height:43px;color:var(--sub);gap:3px;font-size:.88rem}
+.sky{padding:18px 5.6cqi 25px;color:white;position:relative;background:radial-gradient(92% 126% at 99% 2%,#60aaff 0%,transparent 75%),linear-gradient(120deg,#1e55e4 1%,#2872f6 70%,#4d98ff);overflow:clip}
+.sky:before,.sky:after{content:"";pointer-events:none;border:1.5px solid #ffffff19;width:96%;height:126%;border-radius:50%;position:absolute;right:-40%;bottom:-50%;transform:rotate(-28deg)}
+.sky:after{right:-29%;bottom:-69%;border-width:17px;opacity:.42}
+.skyhead{position:relative;z-index:1}
+.skyhead h2{font-size:1.22rem;gap:8px}
+.calendarText{margin-left:auto;font-size:.83rem;min-height:44px}
+.skyhead .icon{margin-inline:4px -9px;position:relative}
+.has:after{content:"";width:7px;height:7px;background:#ff8755;border-radius:50%;position:absolute;right:10px;top:9px;border:2px solid #458bf9}
+.boxes{width:46%;max-width:212px;position:absolute;right:1.5%;top:26%;transform:rotate(-5deg);filter:drop-shadow(4px 12px 14px #1747af47)}
+.stats{position:relative;margin-top:14px;pointer-events:none}
+.stats button{pointer-events:auto}
+.metric{flex-direction:column;align-items:flex-start;gap:1px}
+.metric span{font-size:.93rem;display:flex;align-items:center}
+.metric strong{font:700 clamp(2.65rem,13.3cqi,3.7rem)/1.25 "Segoe UI",Arial;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.mini{display:flex;margin-top:1px;align-items:center}
+.mini button{font-size:.88rem;min-height:36px;gap:6px}
+.mini b{font-size:1.17rem;line-height:1.2}
+.mini button+button:before{content:"";height:13px;border-left:1px solid #ffffff69;margin:0 8px 0 14px}
+.workActions,.recents{margin-inline:4cqi}
+.bigActions,.dual,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bigActions{margin-top:16px}
+.pickin,.pickout{color:white;font-size:1.06rem;background:#205ce3}
+.pickout{background:#d95020}
+.bigActions button{border-radius:16px;font-size:clamp(1rem,4.7cqi,1.3rem);min-height:78px;gap:9px;box-shadow:0 5px 12px #1f5aff1a;padding:10px}
+.bigActions .pickin{background:linear-gradient(110deg,#356cf6,#2059e7)}
+.bigActions .pickout{background:linear-gradient(110deg,#ed7135,#e45821);box-shadow:0 5px 12px #d956161a}
+.quick,.card{background:var(--paper);border-radius:17px;box-shadow:var(--shade)}
+.quick{margin-block:14px;display:flex;align-items:center;padding-block:8px}
+.quick button{flex-direction:column;flex:1;font-size:.83rem;gap:6px;min-height:62px}
+.quick button svg{color:#346df0}.quick button:nth-child(2) svg{color:#7760d2}.quick button:nth-child(3) svg{color:#078b62}.quick button:nth-child(4) svg{color:#e47f30}
+.recents{padding-inline:4cqi;padding-top:7px}
+.catalogPreview{padding-bottom:14px}
+.catalogGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;margin-block:6px 14px}
+.catalogItem{display:grid;gap:2px;grid-template-columns:minmax(0,1fr);text-align:left;border-radius:10px}
+.catalogItem b,.catalogItem>span:not(.photo){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalogItem b{font-size:clamp(.78rem,3.6vw,.95rem)}
+.catalogItem>span:not(.photo){font-size:.8rem;color:var(--sub)}
+.catalogImage{position:relative;width:100%;aspect-ratio:1.32;border-radius:10px;margin-bottom:4px}
+.catalogImage img{position:absolute;inset:0;object-position:50% 58%}
+.catalogPreview .hint{padding-top:11px;border-top:1px solid var(--line)}
+@media(min-width:821px){.catalogGrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}.catalogItem b{font-size:.95rem}}
+.recents h3:before{content:"";display:inline-block;width:4px;height:16px;border-radius:3px;background:var(--primary);vertical-align:-2px;margin-right:8px}
+.rowtitle{gap:5px;min-height:46px}
+.record,.pLine,.lineItem{width:100%;text-align:left;gap:12px;padding-block:13px}
+.record,.pLine{justify-content:flex-start}
+.record+.record,.pLine+.pLine,.lineItem+.lineItem,.menuItem+.menuItem{border-top:1px solid var(--line)}
+.photo{display:grid;place-items:center;background:var(--chip);color:var(--sub);overflow:clip;flex:none}
+.photo img{width:100%;height:100%;object-fit:cover}
+.thumb{width:72px;height:60px;border-radius:10px}
+.thumb img{object-position:50% 62%;transform:scale(1.15);transform-origin:50% 67%}
+.copy{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:2px}
+.copy>b,.copy>span{display:block;max-width:100%;white-space:nowrap;overflow:clip;text-overflow:ellipsis}
+.copy>b{font-size:1rem;letter-spacing:.005em;line-height:1.4}
+.copy>span,.hint{font-size:.83rem;color:var(--sub)}
+.copy .when{font-size:.78rem;font-variant-numeric:tabular-nums}
+.amount{font-size:1.16rem;letter-spacing:-.015em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rside{display:grid;justify-items:end;gap:5px}
+.in{color:var(--green);--tone:var(--green)}.out{color:var(--red);--tone:var(--red)}.init{color:var(--primary);--tone:var(--primary)}
+.tag,.chip{padding:2px 8px;font-size:.76rem;border-radius:6px;font-weight:600;white-space:nowrap}
+.tag{background:var(--chip);background:color-mix(in srgb,var(--tone) 11%,var(--paper))}
+.chip{background:var(--chip);min-height:36px;margin-bottom:10px;color:var(--primary);font-size:.88rem}
+.page{padding:0 4.3cqi 24px}
+.searchRow{gap:10px}
+.search{flex:1;min-width:0;background:var(--paper);color:var(--sub);border-radius:13px;min-height:46px;padding-inline:13px;border:1px solid var(--line);gap:9px}
+.searchRow .icon{background:var(--paper);border:1px solid var(--line);height:46px;width:46px}
+.searchRow .icon.filtered{background:var(--chip);color:var(--primary);border-color:currentColor}
+.search input{border:none;padding:0;width:100%;min-width:0;background:transparent;height:44px;color:var(--ink)}
+input::placeholder{color:var(--sub);opacity:.95}
+.search input::placeholder{font-size:.91rem}
+.cats,.options{display:flex;align-items:stretch;justify-content:space-between;gap:2px}
+.cats{overflow-x:auto;scrollbar-width:none;margin-block:4px 9px}
+.cats button{min-height:46px;white-space:nowrap;font-size:.88rem;position:relative;color:var(--sub);flex-shrink:0;padding-inline:3px}
+.cats button[aria-pressed=true]{color:var(--primary);font-weight:700}
+.cats button[aria-pressed=true]:after{content:"";position:absolute;bottom:1px;width:22px;height:3px;border-radius:4px;background:currentColor}
+.intitle{padding:17px 5cqi 12px;min-height:72px;gap:8px}
+.intitle h2{font-size:1.35rem}
+.lines{padding-inline:12px}
+.pLine{gap:9px}
+.pLine .thumb{width:62px;height:56px}
+.qty{font-size:.91rem;font-weight:600;white-space:nowrap}
+.options{background:var(--paper);margin:14px 0;padding:4px;border-radius:14px}
+.options button{flex:1;color:var(--sub);min-height:40px;font-size:.92rem;border-radius:11px}
+.options [aria-pressed=true]{background:var(--primary);color:var(--on,#fff)}
+.groupDay{margin-block:16px 7px;font-size:.92rem;color:var(--sub)}
+.logs .record{background:var(--paper);padding-inline:12px;border-radius:13px;margin-bottom:8px;border:0}
+.menuItem,.moreRows,.wideBtn{width:100%;min-height:52px}
+.menuItem{gap:11px;text-align:left;justify-content:flex-start;min-height:59px}
+.menuItem strong{font-weight:600;font-size:.98rem}
+.menuItem span{margin-left:auto;color:var(--sub);font-size:.86rem}
+.menuItem>svg:first-child{color:var(--primary)}.menuItem>svg:last-child{color:var(--sub)}
+.morePage .card{padding:2px 15px;margin-bottom:15px}
+.moreRows{color:var(--primary)}
+.hint{line-height:1.7}
+.empty{text-align:center;color:var(--sub);margin-block:36px;display:grid;justify-items:center;gap:8px}
+.empty p{margin:0 0 9px}
+dialog{border:0;border-radius:23px;background:var(--paper);color:var(--ink);padding:0;width:min(468px,94%);max-width:100%;max-height:88vh;max-height:90dvh;box-shadow:0 32px 70px #0d183633;overflow:auto;overflow-wrap:anywhere;scroll-padding-top:74px;scrollbar-width:thin}
+dialog:modal{overscroll-behavior:contain}
+dialog::backdrop{background:#0b142960;backdrop-filter:blur(4px);overflow:hidden;overscroll-behavior:contain}
+.modalHead{position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--line);padding:11px 13px 10px 22px}
+.modalHead h1{font-size:1.23rem}
+.modalHead form{display:flex}
+.modalBody{padding:18px 22px calc(22px + env(safe-area-inset-bottom,0px))}
+.modalBody h2{font-size:1.1rem}
+.modalBody p{margin-block:10px;font-size:.91rem;line-height:1.65}
+.modalBody .caption{font-size:.82rem;margin-bottom:8px}
+.modalBody .lineItem{padding-block:0 9px}
+.lineItem .copy span,.lineItem .copy b{white-space:normal}
+.fullpic{border-radius:14px;max-height:32dvh;background:var(--bg)}
+.fullpic img{height:auto;max-height:32dvh;object-fit:contain}
+.modalBody dl{padding:10px 14px;border-radius:12px;background:var(--bg);margin-block:8px}
+dl>div{display:flex;align-items:baseline;gap:10px;font-size:.91rem;padding:4px 0}
+dt{color:var(--sub);flex:none}dd{margin-left:auto;text-align:right;font-weight:500}
+.dual,.wideBtn{margin-top:12px}
+.dual button,.wideBtn{min-height:50px;font-size:1.04rem}
+.field{margin-block:12px;min-width:0}
+.field label{display:block;margin-bottom:6px;font-size:.91rem;font-weight:600}
+.field input,.field select,.counter input{display:block;background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:9px 10px;width:100%;min-width:0;min-height:46px}
+.pair{gap:0 12px}
+.pair .field{margin:7px 0}
+.counter{padding-block:10px;font-weight:600}
+.counter>div{display:flex;gap:6px;align-items:center}
+.counter button{background:var(--chip);color:var(--primary)}
+.counter input{width:86px;text-align:center;font-size:1.12rem;padding:5px}
+.balance,.previewTotal{padding:12px;text-align:center;background:var(--chip);color:var(--primary);border-radius:10px;font-size:.97rem;font-weight:600;margin-bottom:8px}
+.invalid,.warning{color:var(--red);font-weight:600;white-space:pre-line}
+.warning:empty,#notice:empty{display:none}
+.upload{padding:20px;border-radius:14px;background:var(--bg);text-align:center}
+.upload>span{color:var(--primary);margin-bottom:8px}
+.upload p{font-size:.86rem;color:var(--sub)}
+.upload label{position:relative;margin:6px 0}
+.upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.preview{max-height:34dvh;overflow:auto;border-bottom:1px solid var(--line)}
+.preview .lineItem{padding:10px 0;font-size:.94rem}
+.qr{margin:12px auto}
+.url{font-family:monospace;text-align:center}
+#notice{position:fixed;bottom:calc(85px + env(safe-area-inset-bottom,0px));z-index:3;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;background:#162136;color:white;padding:12px 19px;border-radius:14px;box-shadow:0 5px 25px #0002;font-size:.94rem;pointer-events:none}
+
+.detail-col,.detail-head{display:none}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#top{flex:none;padding-top:env(safe-area-inset-top,0px)}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.device{width:100%;max-width:none}
+.url{color:var(--primary);overflow-wrap:anywhere;text-align:center;display:block}
+.sticky{position:sticky;bottom:0;background:var(--paper);padding-block:9px;box-shadow:0 -8px 12px -8px #1423401c}
+.modalBody:has(.sticky){padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+.scroller{scrollbar-width:thin}
+.scroller::-webkit-scrollbar{display:block;width:6px}
+.scroller::-webkit-scrollbar-thumb{background:#d1d9e5;border-radius:4px}
+.nav button{min-height:52px}
+.record>.copy .when{font-size:.83rem}
+.detail-col{overflow-wrap:anywhere}
+.bar{gap:10px}
+.badge{margin-right:0;flex-shrink:0}
+.brand h1{letter-spacing:0}
+.bar .actions{gap:19px}
+@media (hover:hover){
+ button:not(:disabled):hover,a:hover,.upload label:hover{filter:brightness(.96)}
+ .record:hover,.menuItem:hover,.pLine:hover{background:#f4f8ff}
+ .quick button:hover{background:#f4f8ff;border-radius:12px}
+}
+@media(min-width:821px){
+ .device{border-radius:0;box-shadow:none;background:transparent;isolation:auto;overflow:visible;container-type:normal}
+ .nav{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);background:transparent;min-height:74px;gap:8px;padding:0;border:none}
+ .nav button{min-width:96px;flex:initial;flex-direction:row;gap:8px;position:relative;font-size:1rem}
+ .nav button[aria-current]:after{content:"";position:absolute;height:3px;width:74%;bottom:0;border-radius:3px;background:currentColor}
+ .nav button:hover{color:var(--primary)}
+ .bar{gap:4px}
+ .scroller{padding:28px max(4%,calc((100% - 1160px)/2)) 42px}
+ .homeView{display:grid;align-content:start;grid-template-columns:minmax(359px,.87fr) minmax(0,1.13fr);gap:24px}
+ .sky{border-radius:22px;padding:17px 27px 21px;min-height:246px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 8px 23px #235ee71a}
+ .skyhead h2{font-size:1.35rem}
+ .calendarText{font-size:.95rem}.stats{margin-top:10px}
+ .metric strong{font-size:3.65rem}.metric span{font-size:1rem}
+ .mini{margin-top:7px}.mini button{font-size:1rem}.mini b{font-size:1.24rem}
+ .boxes{width:46%;max-width:231px;top:24%;right:1.8%}
+ .workActions{display:grid;grid-template-rows:1.04fr 1fr;gap:20px;margin:0}
+ .bigActions,.quick{margin:0}
+ .bigActions{gap:18px}
+ .bigActions button{font-size:1.45rem;gap:14px;border-radius:20px}
+ .bigActions svg{width:36px;height:36px}
+ .quick{padding:14px;box-shadow:var(--shade);border-radius:20px}
+ .quick button{position:relative;font-size:1rem;font-weight:500;height:100%;gap:9px}
+ .quick button+button:before{content:"";position:absolute;left:0;height:55%;background:var(--line);width:1px}
+ .quick button svg{width:27px;height:27px}
+ .recents{grid-column:1/-1;padding:9px 26px 7px;border-radius:22px;margin:0}
+ .rowtitle h3{font-size:1.17rem}.recents .rowtitle{height:56px}
+ .recents .quiet{color:var(--primary);font-size:.93rem}
+ .record,.detail-head{display:grid;grid-template-columns:82px minmax(178px,1.5fr) minmax(105px,.86fr) minmax(82px,.8fr) minmax(183px,1.07fr) minmax(115px,.62fr);column-gap:13px}
+ .detail-head{background:#f5f7fb;color:#5b687e;border-radius:10px;font-size:.88rem;padding:9px 14px;align-items:center}
+ .detail-head span:first-child{grid-column:span 2}
+ .detail-head span:last-child{text-align:right;padding-right:6px}
+ .detail-col{display:block;font-size:.94rem;color:#43516a;font-variant-numeric:tabular-nums;text-align:left}
+ .record .copy .when{display:none}
+ .record .thumb{height:58px;width:80px}.record .copy>b{font-size:1.04rem}
+ .record .copy>span{font-size:.9rem}
+ .record{padding:13px 14px}
+ .rside{display:flex;flex-direction:row-reverse;gap:10px;align-items:center;justify-content:flex-start}
+ .tag{font-size:.86rem;padding:3px 9px}
+ .amount{font-size:1.16rem}.amount small{font-size:.9rem}
+ .page{padding:0 0 20px}.intitle{padding:0 0 14px;min-height:56px}
+ .intitle .quiet{color:var(--primary);font-size:1rem;gap:7px}
+ .intitle h2{font-size:1.55rem}
+ .cats{gap:22px;justify-content:start;margin-block:10px 14px}.cats button{font-size:1rem;min-width:68px}
+ .lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 16px;gap:0 28px}
+ .lines .pLine{padding:14px 10px;gap:14px}.lines .pLine:nth-child(2){border:0}.lines .thumb{width:90px;height:68px}
+ .pLine .copy>span{font-size:.9rem}.qty{font-size:1rem}
+ .logs .record{padding-inline:18px}.logs .record .copy>span:nth-child(3){display:none}
+ .logs .options{max-width:515px}
+ .moreView .intitle,.morePage{max-width:650px;margin-inline:auto}
+}
+@media(min-width:821px) and (max-width:1080px){
+ .brandtag{display:none}.bar .actions{gap:10px}.computer{padding-inline:9px}
+ .nav button{min-width:74px;gap:6px;font-size:.93rem}
+ .homeView{gap:16px;grid-template-columns:minmax(344px,.95fr) minmax(0,1.05fr)}
+ .bigActions button{font-size:1.14rem;gap:9px}.bigActions svg{width:27px;height:27px}
+ .sky{min-height:219px;padding:13px 19px}.skyhead h2{font-size:1.13rem}
+ .metric strong{font-size:3.17rem}.mini button,.calendarText{font-size:.86rem}
+ .boxes{width:42%;top:28%}.quick button{font-size:.9rem}.quick{padding:8px}
+ .recents{padding-inline:14px}
+ .detail-head,.record{grid-template-columns:63px minmax(130px,1fr) 89px 76px 157px 102px;gap:8px;padding-inline:8px}
+ .record .thumb{width:63px;height:52px}.detail-col,.record .copy>span{font-size:.8rem}
+ .rside{gap:5px}.tag{font-size:.78rem;padding:3px 6px}
+ .lines .pLine{gap:8px;padding-inline:0}.lines .thumb{width:64px;height:54px}
+}
+@media(max-width:820px){
+ .computer{display:none}
+ .scroller{scrollbar-width:none}.scroller::-webkit-scrollbar{display:none}
+ .bar{min-height:55px;width:100%;padding:5px 16px}
+ .brand{gap:9px}.brand h1{font-size:1.06rem}.brandtag{font-size:.84rem;margin-left:1px;padding-left:10px}
+ .mark{width:31px;height:31px;border-radius:9px}.mark svg{width:21px}
+ .badge{font-size:.81rem;gap:5px}
+ .device{border-radius:0;box-shadow:none}
+ .nav{min-height:65px}
+ .homeView{padding-bottom:18px}
+ .menuItem{min-height:60px}
+ .sky{padding-block:12px 21px}.stats{margin-top:8px}
+ .record .copy .when{font-size:.8rem}
+ .recents{padding-top:9px}
+ .modalBody{padding-inline:17px}
+ .modalHead{padding:7px 9px 7px 17px}
+ dialog{margin:auto auto 0;border-radius:23px 23px 0 0;width:100%;max-height:94dvh}
+}
+@media(min-width:550px) and (max-width:820px){
+ .boxes{max-width:225px;right:6%;top:16%}
+ .record{padding-block:14px}.thumb{width:95px;height:73px}.copy>b{font-size:1.12rem}
+ .quick button,.nav button,.record .copy .when,.copy>span{font-size:.95rem}
+}
+@media(max-width:380px){
+ .brandtag{display:none}
+ .skyhead h2{font-size:1.08rem}.calendarText{font-size:.78rem}
+ .metric span,.mini button{font-size:.82rem}.thumb{width:58px;height:53px}
+ .pLine,.record{gap:8px}.copy>b{font-size:.94rem}
+ .cats button{font-size:.81rem}.record .copy .when{font-size:.76rem}
+ .sky{padding-inline:4.5cqi}.boxes{width:43%}.bigActions button{font-size:1rem;gap:6px}
+ .quick button{font-size:.78rem}
+}
+@media(max-width:359px){.counter input{width:70px}.badge{font-size:.78rem}.bar{padding-inline:10px}}
+
+.wechatImportDialog #wechatText{display:block;box-sizing:border-box;width:100%;min-height:10rem;resize:vertical;border:1px solid #9caaca;border-radius:12px;padding:.8rem;line-height:1.55;font:inherit;color:#12223c;background:#f7faff}
+.wechatImportDialog #wechatText:focus{outline:2px solid #235ae4;outline-offset:1px}
+.wechatImportDialog #wechatText::placeholder{color:#5e6f90}
+.wechatImportDialog .wechatGuide{margin-top:-.25rem}
+.wechatImportDialog .wechatOptions{margin:1rem 0;font-size:.94rem}
+.wechatImportDialog .wechatOptions summary{cursor:pointer;margin-bottom:.6rem}
+
+[hidden]{display:none!important}[data-view=home]{display:contents}.bookSelect{display:inline-flex;align-items:center;height:40px}.bookSelect svg{top:50%;transform:translateY(-50%)}.classicRows,.wechatPreview{list-style:none;margin:0;padding:0}.recents .classicRows{padding-bottom:7px}.classicRows li{margin:0}.classicRows .copy b{overflow-wrap:anywhere;white-space:normal}.classicRows .cItem{padding:12px 4px;gap:12px}.classicRows .cItem+.cItem{border-top:1px solid var(--line)}.classicRows .cItem .rside{margin-left:auto}.classicRows .thumb{width:48px;height:46px;color:#557bd7}.stock .classicRows,.logs .classicRows{padding-inline:12px}.emptyCopy{padding:12px 0 20px}.noteCard{padding:18px;margin-top:14px}.noteCard button{margin-top:10px}.bookSelect{position:relative}.bookSelect select{appearance:none;cursor:pointer;max-width:170px;border:0;background:transparent;padding-right:24px;color:#5c697e}.bookSelect svg{position:absolute;right:1px;pointer-events:none}.bigActions button svg{margin-left:0}.wechatPreview li{display:flex;gap:10px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.wechatPreview .sub{color:var(--sub);display:block}.wechatOptions{margin-bottom:12px}.wechatOptions summary{cursor:pointer;font-size:.86rem;color:var(--sub)}.wechatImportDialog .warning{margin-top:8px}.importButtons{margin-top:12px}.headSummary{margin:0 0 10px}.flowFilters{justify-content:flex-start;margin-bottom:12px}.flowFilters button{min-height:35px;padding:4px 14px;border-radius:9px;color:var(--sub)}.flowFilters [aria-pressed=true]{background:var(--chip);color:var(--primary);font-weight:700}.dateUnit{font-size:.71rem;font-weight:500}.stats .metric strong small{font-size:.9rem;margin-left:4px}.qrImg{width:min(220px,85%);margin:12px auto}.page .moreRows{width:100%;color:var(--primary);margin-top:8px}.mobileHelp{margin-top:8px}.warning{scroll-margin-top:74px}@media(max-width:400px){.classicRows .thumb{width:39px;height:40px}.classicRows .cItem{gap:8px}.bookSelect select{max-width:125px}}
+</style>
+</head><body>
+<header id="top"><div class="wrap bar"><div class="brand"><span class="mark"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg></span><h1>门店进销存</h1><span class="brandtag">快捷工作台</span></div><div class="actions"><label class="badge bookSelect" for="books"><span class="dot"></span><span class="sr">当前账本</span><select id="books"></select><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label><button class="secondary computer" id="phone" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>手机打开</button></div></div></header>
+<main id="main"><div class="wrap device"><div class="scroller homeView" id="pageScroll" tabindex="0">
+<section data-view="home">
+<div class="sky"><div class="skyhead"><h2><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></svg>门店工作台</h2><button id="dayBadge" class="calendarText" type="button"></button><button id="low" class="icon" aria-label="查看低库存" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button></div>
+<div class="boxes"><svg aria-hidden="true" viewBox="0 0 250 204" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="topFace" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#d7eaff"/></linearGradient>
+<linearGradient id="frontFace" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#f5fbff"/><stop offset="1" stop-color="#a8cdff"/></linearGradient>
+<linearGradient id="sideFace" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#b8dbff"/><stop offset="1" stop-color="#659bff"/></linearGradient>
+<linearGradient id="tape" x1="1" y1="0" x2=".3" y2="1"><stop stop-color="#76beff"/><stop offset="1" stop-color="#3679f6"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2=".8" y2=".8"><stop stop-color="#fff3bd"/><stop offset="1" stop-color="#ffb75a"/></linearGradient>
+<g id="box" stroke-linejoin="round">
+<path d="M2 24 50 3 98 24 98 78 50 101 2 78Z" fill="#a4cbff" stroke="#b8e1ff" stroke-width="3"/>
+<path d="M1 24 50 45V102L1 78Z" fill="url(#frontFace)"/><path d="M50 45 99 24V78L50 102Z" fill="url(#sideFace)"/>
+<path d="M2 24 50 2 98 24 50 46Z" fill="url(#topFace)" stroke="#eff7ff" stroke-width="2"/>
+<path d="M22 34 71 12 84 18 35 40Z" fill="url(#tape)"/><path d="M22 34 35 40V59L28 52 22 53Z" fill="#4c8ff4"/>
+<path d="M9 64 22 70M9 69 30 79" stroke="#639ced" stroke-width="3" stroke-linecap="round"/>
+<path d="M65 71 89 60V72L65 83Z" fill="white" opacity=".72"/>
+<path d="M69 72V79M72 71V78M76 69V76M80 67V74M85 65V72" stroke="#3977ce" stroke-width="1.9"/>
+</g>
+</defs>
+<path d="M8 138 125 79 242 133 125 194Z" fill="#1547cb" opacity=".33"/>
+<path d="M9 125 125 72 241 125V136L125 193 9 136Z" fill="#78afff"/>
+<path d="M125 184 241 125V136L125 193Z" fill="#4985ee"/>
+<path d="M10 125 125 67 240 125 125 182Z" fill="#9ac6ff" stroke="#c3dfff" stroke-width="2.4" stroke-linejoin="round"/>
+<use href="#box" transform="translate(128 62) scale(.87 .8)"/>
+<use href="#box" transform="translate(27 62) scale(.87 .8)"/>
+<use href="#box" transform="translate(80 89) scale(.86 .81)"/>
+<use href="#box" transform="translate(79 14) scale(.9 .83)"/>
+<path d="M98.8 42.2 143 24 155 29 110.5 47Z" fill="url(#gold)"/><path d="M98.8 42.2 110.5 47V63L104 57 98.8 58Z" fill="#ffb867"/>
+<path d="M52 25V41M44 33H60M201 39V51M195 45H207" stroke="#c6e6ff" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="77" cy="11" r="3" fill="#a3d9ff"/><circle cx="217" cy="66" r="3" fill="#ffeeaf"/>
+</svg>
+</div><div class="stats"><button id="stockMetric" class="metric" type="button"><span>在库商品 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span><strong><span id="onHandCount" style="display:inline;font:inherit"></span><small>种</small></strong></button>
+<div class="mini"><button id="todayIn" type="button">今日入库 <b id="inCount">0</b><small class="dateUnit">笔</small></button><button id="todayOut" type="button">今日出库 <b id="outCount">0</b><small class="dateUnit">笔</small></button></div></div></div>
+<div class="workActions"><div class="bigActions"><button class="pickin" data-import="in" type="button"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg>商品入库</button><button class="pickout" data-import="out" type="button"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M16 17h6"/><path d="M21 13V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg>商品出库</button></div>
+<div class="quick"><button data-nav="stock" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg>查库存</button><button data-nav="logs" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>查流水</button><button data-import="all" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg>导入微信记录</button><button data-backup type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>导出数据</button></div></div>
+<section class="card recents"><div class="rowtitle"><h3>最近出入库</h3><button class="quiet" data-nav="logs" type="button">全部记录<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="hint emptyCopy" id="recentEmpty">还没有出入库记录。可以从微信群复制一条来货或出库消息开始。</p><ul id="recentRows" class="classicRows"></ul></section>
+</section>
+<section data-view="stock" hidden><div class="intitle"><h2>商品库存</h2><button id="resetStock" class="quiet" type="button" hidden>查看全部</button><span class="hint" id="stockCount"></span></div>
+<div class="page stock"><div class="searchRow"><label class="search" for="search"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span class="sr">搜索商品</span><input id="search" type="search" placeholder="搜索商品描述或系列"></label></div>
+<p id="stockEmpty" class="hint emptyCopy" hidden>没有符合条件的库存记录。</p><ul id="stockRows" class="card lines classicRows"></ul><button class="moreRows" id="moreStock" type="button" hidden>显示更多</button></div></section>
+<section data-view="logs" hidden><div class="intitle"><h2>出入库记录</h2><span id="flowCount" class="hint"></span></div>
+<div class="page logs"><div class="options flowFilters" aria-label="筛选流水"><button data-flow="all" type="button">全部</button><button data-flow="in" type="button">入库</button><button data-flow="out" type="button">出库</button></div>
+<p id="flowLabel" class="hint headSummary" hidden></p><p id="flowEmpty" class="hint emptyCopy" hidden>还没有符合条件的出入库记录。</p><ul id="flowRows" class="card lines classicRows"></ul><button class="moreRows" id="moreFlow" type="button" hidden>显示更多</button></div></section>
+<section data-view="more" hidden><div class="intitle"><h2>我的门店</h2></div><div class="page morePage">
+<section class="card noteCard"><button class="menuItem" data-import="all" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg><strong>导入微信记录</strong><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+<button class="menuItem" id="backup" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg><strong>下载完整账本备份</strong><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+<p id="bookNote" class="hint">库存和流水只保存在当前浏览器。</p></section>
+</div></section></div>
+<nav class="nav" aria-label="主导航"><button data-nav="home" type="button" aria-current="page"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>工作台</button><button data-nav="stock" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg>库存</button><button data-nav="logs" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>流水</button><button data-nav="more" type="button"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg>我的</button></nav>
+</div></main><div id="notice" role="status" aria-atomic="true" hidden></div>
+<dialog id="entry" class="wechatImportDialog" aria-labelledby="importTitle"><div class="modalHead"><h1 id="importTitle">导入微信记录</h1><form method="dialog"><button type="submit" class="icon" aria-label="关闭"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></form></div><div class="modalBody">
+<section id="edit"><div class="field"><label for="wechatText">微信消息正文（必填）</label><textarea id="wechatText" maxlength="18000" rows="7" placeholder="把微信群原文整段粘贴到这里，保留标题和换行。"></textarea></div>
+<p class="hint" id="inputGuide">保留标题和换行，核对后才更新库存。</p>
+<div class="field"><label for="wechatDay">备用日期（北京时间）</label><input id="wechatDay" type="date"></div><div class="field"><label for="wechatWho">经手人</label><input id="wechatWho" maxlength="18" placeholder="录入人"></div>
+<details class="wechatOptions"><summary>可选：填写批次编号</summary><div class="field"><label for="wechatRef">批次编号</label><input id="wechatRef" maxlength="40" placeholder="只用于区分内容完全一样的不同批次"></div></details>
+<button class="primary wideBtn" id="read" type="button">识别并预览</button></section>
+<section id="review" hidden><div class="rowtitle"><h2 tabindex="-1" id="reviewTitle">确认本次记账</h2></div><p id="reviewMeta" class="hint"></p><ul id="reviewRows" class="wechatPreview"></ul><p id="reviewError" class="warning" role="alert" hidden></p><div class="dual importButtons"><button class="secondary" id="back" type="button">返回编辑</button><button class="primary" id="apply" type="button">确认更新库存</button></div></section>
+<p class="warning" id="modalNotice" role="alert"></p></div></dialog>
+<dialog id="mobile" aria-labelledby="mobileTitle"><div class="modalHead"><h1 id="mobileTitle">手机打开</h1><form method="dialog"><button type="submit" class="icon" aria-label="关闭"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></form></div><div class="modalBody"><img class="qrImg" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAaQAAAGkCAYAAAB+TFE1AAAAAklEQVR4AewaftIAAAvxSURBVO3BgW0sSo4EsCrh5Z+y7ofQB4wxspdk9z8BgC+bAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADpgAwAETADhgAgAHTADggAkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADviXA9qGN7ubn9A2n7a7edU2P2F3801t82p386JtXu1uXrXNq93Nq7Z5sbv5CW3Dm93NN00A4IAJABwwAYADJgBwwAQADpgAwAETADhgAgAHTADggAkAHPAvv8zu5q9pm2/b3bxom1dt82p386ptXrXNp+1uvml386ptfkLbvNrdvGibV7ubn7C7+Wva5reYAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADpgAwAH/8ke1zbftbr6pbT5td/Oqbb5td/NNu5tv2t28ahvetM237W7+mgkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAA/4Ffsju5ifsbl61zaftbl61zavdzYu2ebW7ebW7+QltAy8mAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA74F/h/aJtXu5uf0Davdjcv2uYvapufsLv5tN0N/9smAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA74lz9qd8O73c2ntc23tc2ntc2r3c2rtnmxu/kJbfOqbV7tbl60zavdzTftbvi8CQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABzwL79M2/A9bfNqd/OqbV7tbl61zYvdzau2+S3a5tXu5lXb/EVtw/dMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABzwLwfsbviutvm0tvm23Q1v2uYntM037W74HSYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADviXA9rm1e7mRdv8RbubV7ubV23zYnfzqm1e7W5etc2n7W5e7W5etc1vsbt51Tavdjcv2uYntM1ftLv5ayYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADviXX6Ztvml3801t82p382p386Jtvm13801t82p386ptXrTNq93NT9jdvGqbF7ub32J386ptvqltXu1uvmkCAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB3T/k1+kbV7sbl61zU/Y3bxom1e7m1dt82p382lt8xN2N5/WNr/F7uZV23zb7ubT2uYn7G5etM2r3c2rtvm03c1vMQGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwL8c0Da/xe7mVdu82N38RbubV23zE9rm03Y3P6FtXrTNb9I2/8va5ifsbv6aCQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYAD/uWPaptXu5tXbfNpbfMXtc237W5etM1PaJtXu5tPa5tXu5tXbfNqd/NbtM037W5etc2L3c1vMQGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwL/8Ububn7C7edU2L3Y3r9rmJ7TNp+1uXrXNq7b5tN3Nb9E237a7edU2L3Y3P6FtXu1u/pq2ebW7+aYJABwwAYADJgBwwAQADpgAwAETADhgAgAHTADggAkAHDABgAO6/8n/uLb5CbubF23zE3Y3r9rmxe7mVdt82+7mRdu82t38r2ubV7ubT2ubn7C7+aa2+bTdzW8xAYADJgBwwAQADpgAwAETADhgAgAHTADggAkAHDABgAP+5YC2+abdzU9omxe7m1dt86ptPq1tfsLu5ie0zV/TNt+2u3nVNi92N9/WNr/F7uavmQDAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA44F/+qN3Nq7Z5tbv5tLb5CbubV23zabubV23zF7XNq93NN+1uXrXNp7XNT9jdvGqbb9rdfFrbvNrdfNMEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADpgAwAHd/4RnbfNpu5u/qG1e7W5etc2n7W5etc1vsbv5CW3zabubn9A2n7a7edU2v8Xu5psmAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA74F9I2r3Y3r9rmRdu82t28ahvetM2r3c1PaJsXu5uf0Davdjff1Dbf1Davdjev2ubTdje/xQQADpgAwAETADhgAgAHTADggAkAHDABgAMmAHDABAAO+JcD2uabdjfftLv5CbubV23zabubb9vdvGibV23zanfzanfzaW3zE9rm1e7mf1nb8GYCAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IDuf/KLtM2L3c1PaJtXu5sXbfNqd/NbtM2r3c2rtvm03c2rtvmm3c23tc2r3c2LtvkJu5tXbfNNu5tPa5tXu5tvmgDAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA44F8OaJtPa5tXu5tv2t28aptXu5tXbfNNbfNqd/Oqbb5pd/OqbV60zU/Y3bza3bxqmxe7m1dt86ptXu1uPq1tXrXNq93NXzMBgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcED3P/mytnm1u/m0tnm1u3nVNr/F7uZF2/wmu5sXbfNqd/OqbT5td/OqbX7C7ubT2obP2938FhMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB/zLH9U2v8Xu5lXbvNrd/EW7m1dt8027G97sbn6Ltvm23c1fMwGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYAD/uWP2t38Fm3zv25386ptfou2ebW7+abdzau2ebW7edE2f9Hu5ie0zaftbr5pAgAHTADggAkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCAfzlgd/MX7W6+qW1e7W4+bXfzE3Y339Q2P6Ftfovdzau2+bTdzTe1zU9om1e7mxdt81tMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABzwLwe0DW92N692N6/a5sXu5tva5tXu5kXbvNrd/BZt8xPa5rdom1e7m9+ibV7sbn6LCQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADuv/Jl7XNq93NX9M2r3Y3r9rmm3Y339Y237S7+bS2+bbdzau2+bTdzTe1zV+0u/mmCQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABzwL39U23zb7ua32N18U9t80+7mVdu8aptXu5sXu5tva5tXu5sXbfOqbf6i3c2rtnmxu/ktJgBwwAQADpgAwAETADhgAgAHTADggAkAHDABgAMmAHDABAAO+Bf4T9u82N28apufsLv5i9rmm3Y3P6Ftvml382lt82p386ptPq1tXu1uvmkCAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IB/gf/sbl60zavdzau2edU2r3Y3L9rm23Y339Q2r3Y3v0XbfNru5ifsbv6XTQDggAkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAc8C9/1O7mf93u5lXbfFrbvNrd/IS2+bTdzTe1zbe1zaftbn7C7ubT2ubV7uZV27za3fw1EwA4YAIAB0wA4IAJABwwAYADJgBwwAQADpgAwAETADjgX36ZtuFN23zT7uZV2/xFbfNqd/Nid/OqbV7tbl61zae1zW+xu/kJu5tXbfNid/NbTADggAkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAc0P1PAODLJgBwwAQADpgAwAETADhgAgAHTADggAkAHDABgAMmAHDABAAOmADAARMAOGACAAdMAOCACQAcMAGAAyYAcMAEAA6YAMABEwA4YAIAB0wA4IAJABwwAYADJgBwwAQADpgAwAETADhgAgAHTADggAkAHPB/1xL2mYSsZsQAAAAASUVORK5CYII=" alt="门店进销存新网址二维码"><p class="hint mobileHelp">扫码打开网站。库存只保存在原记账浏览器，不会自动同步到手机。</p></div></dialog>
+<script>function hasFinancialText(value,mode) {
   const text = String(value ?? '').normalize('NFKC').replace(/[\s_\-.\u200b-\u200f\ufeff]/gu,'')
   // Keep ordinary legacy descriptions (e.g. manufacturing dates) intact.
   if (mode==='legacy') return /[价價]|金[额額]|[¥$€£]|\d[万萬]?[元圆圓]|(?:成本|货款|cost|price|cny|rmb|usd)\D{0,6}\d/i.test(text)
@@ -61,6 +419,7 @@ function readWechatDescription(raw,selectedDay){
  return {day,rows,errors}
 }
 
+const classicIcons={"Layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>","ChevronDown":"<path d=\"m6 9 6 6 6-6\"/>","Smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","Store":"<path d=\"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5\"/><path d=\"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244\"/><path d=\"M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05\"/>","Bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","ChevronRight":"<path d=\"m9 18 6-6-6-6\"/>","PackagePlus":"<path d=\"M12 22V12\"/><path d=\"M16 17h6\"/><path d=\"M19 14v6\"/><path d=\"M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955\"/><path d=\"M3.29 7 12 12l8.71-5\"/><path d=\"m7.5 4.27 8.997 5.148\"/>","PackageMinus":"<path d=\"M12 22V12\"/><path d=\"M16 17h6\"/><path d=\"M21 13V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955\"/><path d=\"M3.29 7 12 12l8.71-5\"/><path d=\"m7.5 4.27 8.997 5.148\"/>","Boxes":"<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>","ClipboardList":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>","MessageSquareText":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M7 11h10\"/><path d=\"M7 15h6\"/><path d=\"M7 7h8\"/>","FileDown":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M12 18v-6\"/><path d=\"m9 15 3 3 3-3\"/>","Search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","House":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","CircleUserRound":"<path d=\"M17.925 20.056a6 6 0 0 0-11.851.001\"/><circle cx=\"12\" cy=\"11\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","X":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>"};
 
 'use strict'
 const $=id=>document.getElementById(id)
@@ -216,4 +575,112 @@ $('wechatRef').addEventListener('paste',ev=>{
 })
 window.addEventListener('storage',e=>{if(e.key===key){clearPreview();load();draw()}})
 load();$('wechatDay').value=nowDay();$('wechatDay').max=nowDay();$('wechatWho').value=db.who||'';draw()
-</script></body></html>
+
+
+const civilDay=()=>nowDay()
+const cnNum=new Intl.NumberFormat('zh-CN')
+let screen='home',flowScope='all',todayOnly=false,lowOnly=false,entryMode='all',toast
+const showState=(id,visible)=>{$(id).hidden=!visible}
+const dated=r=>Number.isFinite(r.at)&&Math.abs(r.at)<8.63e15
+const icon=(name,w=21)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(classicIcons[name]||classicIcons.Boxes)+'</svg>'
+const kind=r=>r.kind==='期初'?'init':r.delta>0?'in':'out'
+function briefTime(r){return dated(r)?timeOf(r.at):'日期未记录'}
+function visualRow({title,detail,amount,unit,tone='',tag='',stock=false}){
+ return '<li class="lineItem cItem"><span class="photo thumb">'+icon(stock?'Boxes':tone==='out'?'PackageMinus':'PackagePlus')+'</span><span class="copy"><b>'+escape(title)+'</b>'+(detail?'<span>'+escape(detail)+'</span>':'')+'</span><span class="rside"><strong class="amount '+tone+'">'+escape(amount)+'<small> '+escape(unit)+'</small></strong>'+(tag?'<span class="tag '+tone+'">'+escape(tag)+'</span>':'')+'</span></li>'
+}
+function paintClassic(){
+ const b=book(),{active,nameMap}=bookViews(),currentDay=civilDay(),all=[...b.logs].sort((a,b)=>b.at-a.at)
+ const dayLogs=all.filter(r=>dated(r)&&dayOf(r.at)===currentDay)
+ const titleOf=r=>nameMap.get(r.code)||'旧账商品'
+ const stockOf=new Map(b.stock.map(r=>[r.code,r]))
+ const movement=r=>visualRow({title:titleOf(r),detail:briefTime(r)+(r.who?' · '+r.who:''),amount:signed(r.delta),unit:r.unit||stockOf.get(r.code)?.unit||'件',tone:kind(r),tag:r.kind||''})
+ $('onHandCount').textContent=cnNum.format(active.filter(s=>s.qty>0).length)
+ $('inCount').textContent=dayLogs.filter(r=>r.kind!=='期初'&&r.delta>0).length
+ $('outCount').textContent=dayLogs.filter(r=>r.delta<0).length
+ const parts=currentDay.split('-').map(Number)
+ $('dayBadge').textContent=parts[1]+'月'+parts[2]+'日 周'+'日一二三四五六'[new Date(currentDay+'T00:00:00Z').getUTCDay()]
+ $('low').classList.toggle('has',active.some(s=>s.qty===1))
+ $('recentRows').innerHTML=all.slice(0,8).map(movement).join('')
+ showState('recentEmpty',all.length===0)
+ const q=norm($('search').value).toLowerCase()
+ const filter=active.filter(s=>(!lowOnly||s.qty===1)&&(!q||norm(titleOf(s)).toLowerCase().includes(q)||norm(s.series).includes(q)))
+ $('stockRows').innerHTML=filter.slice(0,stockLimit).map(s=>visualRow({title:titleOf(s),detail:s.series||'',amount:cnNum.format(s.qty),unit:s.unit||'件',stock:true})).join('')
+ $('stockCount').textContent=filter.length+' 项'
+ showState('stockRows',!!filter.length);showState('stockEmpty',!filter.length);showState('moreStock',filter.length>stockLimit);showState('resetStock',lowOnly)
+ const moves=(todayOnly?dayLogs:all).filter(r=>flowScope==='all'||(flowScope==='in'?r.delta>0&&r.kind!=='期初':r.delta<0))
+ $('flowRows').innerHTML=moves.slice(0,flowLimit).map(movement).join('')
+ $('flowCount').textContent=moves.length+' 条'
+ $('flowLabel').textContent=todayOnly?'仅显示今天（北京时间）':''
+ showState('flowLabel',todayOnly);showState('flowRows',!!moves.length);showState('flowEmpty',!moves.length);showState('moreFlow',moves.length>flowLimit)
+ for(const b of document.querySelectorAll('[data-flow]'))b.setAttribute('aria-pressed',String(b.dataset.flow===flowScope))
+ for(const item of document.querySelectorAll('[data-backup]'))item.disabled=unavailable||!rev
+}
+const baseDraw=draw
+draw=function(){baseDraw();paintClassic()}
+function go(next,opts={}){
+ screen=next;flowScope=opts.flow||'all';todayOnly=!!opts.today;lowOnly=!!opts.low
+ for(const el of document.querySelectorAll('[data-view]'))el.hidden=el.dataset.view!==next
+ for(const button of document.querySelectorAll('.nav [data-nav]')){
+  if(button.dataset.nav===next)button.setAttribute('aria-current','page')
+  else button.removeAttribute('aria-current')
+ }
+ $('pageScroll').className='scroller '+next+'View';$('pageScroll').scrollTop=0
+ paintClassic()
+}
+const previousPlan=plan
+plan=function(raw,date,ref){
+ if(entryMode!=='all'&&!/^(?:\s*(?:\d{4}年)?\d{1,2}月|\s*(?:采购入库|销售出库|入库|出库|来货|发货|到货|送货))/u.test(raw))raw=(entryMode==='in'?'入库：':'出库：')+'\n'+raw
+ return previousPlan(raw,date,ref)
+}
+const baseNotice=notify
+notify=function(msg,good=false){
+ clearTimeout(toast)
+ if($('entry').open){$('modalNotice').textContent=msg;baseNotice('');return}
+ $('modalNotice').textContent=''
+ baseNotice(msg,good)
+ if(msg)toast=setTimeout(()=>baseNotice(''),4500)
+}
+const previousClear=clearPreview
+clearPreview=function(){previousClear();showState('edit',true)}
+function openClassicImport(mode){
+ if(unavailable)return
+ entryMode=mode
+ clearPreview()
+ const tip=mode==='in'?'来货':mode==='out'?'出库':'出入库'
+ $('inputGuide').textContent='粘贴群里的'+tip+'原文，保留标题和换行；核对后才更新库存。'
+ $('entry').showModal()
+ notify('')
+ $('wechatText').focus({preventScroll:true})
+}
+$('read').onclick=()=>{
+ preview()
+ if(!$('review').hidden){
+  showState('edit',false)
+  $('reviewTitle').focus()
+  $('entry').scrollTop=0
+ }
+}
+$('apply').onclick=()=>{
+ const was=rev
+ apply()
+ if(was!==rev&&$('modalNotice').textContent.startsWith('已更新 ')){
+  const result=$('modalNotice').textContent
+  $('entry').close()
+  notify(result,true)
+ }
+}
+$('entry').addEventListener('close',()=>clearPreview())
+for(const b of document.querySelectorAll('[data-nav]'))b.onclick=()=>go(b.dataset.nav)
+for(const b of document.querySelectorAll('[data-import]'))b.onclick=()=>openClassicImport(b.dataset.import)
+for(const b of document.querySelectorAll('[data-backup]'))b.onclick=backup
+for(const b of document.querySelectorAll('[data-flow]'))b.onclick=()=>go('logs',{flow:b.dataset.flow})
+$('stockMetric').onclick=()=>go('stock')
+$('low').onclick=()=>go('stock',{low:true})
+$('resetStock').onclick=()=>go('stock')
+$('dayBadge').onclick=()=>go('logs',{today:true})
+$('todayIn').onclick=()=>go('logs',{today:true,flow:'in'})
+$('todayOut').onclick=()=>go('logs',{today:true,flow:'out'})
+$('phone').onclick=()=>$('mobile').showModal()
+draw();go('home')
+</script>
+</body></html>
