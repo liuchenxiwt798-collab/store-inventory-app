@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>门店进销存 · 微信记账</title>
+<style>
+:root{font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#173138;background:#eff5f4;--teal:#126756;--line:#dce8e5}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}header{background:#103c3c;color:#fff;padding:28px max(16px,calc((100vw - 820px)/2)) 28px}h1{margin:2px 0 4px;font-size:clamp(25px,5vw,36px)}header p{margin:0;color:#c7e7df}.eyebrow{letter-spacing:.17em;font-size:12px;font-weight:700;color:#9fdfcf}.wrap{max-width:852px;margin:auto;padding:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 4px 16px #19474508}h2{margin:0 0 10px;font-size:20px}label{display:block;font-weight:650;margin-bottom:4px}textarea,input,select{width:100%;border:1px solid #b4ccc6;border-radius:10px;color:inherit;background:white;padding:9px 11px}textarea{background:#f8fcfb;min-height:132px;resize:vertical}input:focus,button:focus-visible,textarea:focus,select:focus{outline:2px solid #138773;outline-offset:2px}.hint{font-size:14px;color:#4a6969;margin:6px 0 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #a9c6be;background:#fff;color:#184d43;border-radius:10px;padding:8px 13px;font-weight:650;cursor:pointer}button.primary{color:#fff;background:var(--teal);border-color:var(--teal)}button[disabled]{opacity:.55;cursor:not-allowed}details{margin-top:10px}summary{cursor:pointer;color:#395a58}.error{color:#a3321d;font-weight:600}.ok{color:#126756;font-weight:600}.rows{padding:0;margin:4px 0;list-style:none}.rows li{display:flex;justify-content:space-between;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.rows li:first-child{border-top:0}.name{font-weight:620;overflow-wrap:anywhere}.sub{display:block;color:#526d6b;font-size:13px}.num{font-variant-numeric:tabular-nums;flex-shrink:0}.positive{color:#086a52}.negative{color:#9d3a27}.meta{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.meta h2{margin:0}.selectbox{min-width:140px;max-width:240px}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.count{font-size:13px;color:#48625e}.inlineMeta{margin:6px 0 10px}.empty{color:#57706e;margin:8px 0}.more{font-size:14px}.panel[hidden],[hidden]{display:none!important}.foot{font-size:13px;color:#48625e}@media(max-width:650px){.split{grid-template-columns:1fr;gap:0}.wrap{padding:12px}.panel{padding:13px}.actions .primary{flex:1}}
+</style></head><body>
+<header><div class="eyebrow">门店记账</div><h1>门店进销存</h1><p>粘贴微信消息，核对后记账。不预装商品资料。</p></header>
+<main class="wrap">
+<section class="panel"><div class="meta"><strong>当前账本</strong><select class="selectbox" id="books" aria-label="当前账本"></select></div><p id="bookNote" class="hint">记录只保存在当前浏览器。</p></section>
+<section class="panel"><h2>导入微信记录</h2><label for="wechatText">微信消息正文</label><textarea id="wechatText" maxlength="18000" placeholder="把微信群原文整段粘贴到这里，保留标题和换行。"></textarea>
+<p class="hint">支持带「来货」「发货」标题的原文。系统按消息里的商品描述记账，首次入库可建档。</p>
+<div class="grid"><div><label for="wechatDay">备用日期（北京）</label><input id="wechatDay" type="date"></div><div><label for="wechatWho">经手人</label><input id="wechatWho" maxlength="18" placeholder="录入人"></div></div>
+<details><summary>可选：区分内容相同的不同批次</summary><label for="wechatRef">批次编号</label><input id="wechatRef" maxlength="40"></details>
+<div class="actions"><button class="primary" id="read">识别并预览</button></div><p id="notice" role="alert" hidden></p></section>
+<section class="panel" id="review" hidden><div class="meta"><h2 tabindex="-1" id="reviewTitle">确认本次记账</h2><span id="reviewMeta" class="count"></span></div><ul id="reviewRows" class="rows"></ul><p id="reviewError" class="error" role="alert" hidden></p><div class="actions"><button id="back">返回编辑</button><button class="primary" id="apply">确认更新库存</button></div></section>
+<div class="split"><section class="panel"><div class="meta"><h2>库存</h2><span class="count" id="stockCount"></span></div><label for="search" class="hint">按商品描述查库存</label><input id="search" type="search" placeholder="例如：床架、利是封"><p class="empty" id="stockEmpty" hidden>没有符合条件的库存记录。</p><ul class="rows" id="stockRows"></ul><button class="more" id="moreStock" hidden>显示更多</button></section>
+<section class="panel"><div class="meta"><h2>出入库流水</h2><span class="count" id="flowCount"></span></div><p class="hint inlineMeta">按北京时间显示</p><p class="empty" id="flowEmpty" hidden>还没有出入库记录。</p><ul class="rows" id="flowRows"></ul><button class="more" id="moreFlow" hidden>显示更多</button></section></div>
+<section class="panel foot"><strong>本机备份</strong><p>备份包含当前浏览器内的所有账本和流水。请妥善保管，不要发到公开仓库。</p><button id="backup">下载完整账本备份</button></section>
+</main><script>function hasFinancialText(value,mode) {
+  const text = String(value ?? '').normalize('NFKC').replace(/[\s_\-.\u200b-\u200f\ufeff]/gu,'')
+  // Keep ordinary legacy descriptions (e.g. manufacturing dates) intact.
+  if (mode==='legacy') return /[价價]|金[额額]|[¥$€£]|\d[万萬]?[元圆圓]|(?:成本|货款|cost|price|cny|rmb|usd)\D{0,6}\d/i.test(text)
+  return /[价價]|成本|金[额額]|含[税稅]|[费費]用|利[润潤]|毛利|[应應][收付]|折扣|折[后後]|出[厂廠]|进货额|[货貨]款|[财財][务務]|人民[币幣]|[¥$€£]|\d[万萬]?[元圆圓]|cost|pric(?:e|ing)|profit|amount|money|cny|rmb|usd|cents/i.test(text)
+}
+function readWechatDescription(raw,selectedDay){
+ const source=String(raw).normalize('NFKC').split(/\r?\n/),rows=[],errors=[]
+ let group=0,day=selectedDay,series=''
+ const clean=s=>String(s).trim().replace(/[—–−‐－]/g,'-')
+ const header=/^(?:(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日\s*)?([\p{Script=Han}]{0,12}?系列)?\s*(来货|到货|收货|发货|送货|入库|出库)(?:如下|记录|明细)?\s*:\s*$/u
+ for(let i=0;i<source.length;i++){
+  const line=clean(source[i]);if(!line)continue
+  const h=header.exec(line)
+  if(h){
+   const [,y,m,d,seriesName,action]=h; if(seriesName)series=seriesName
+   if(m){
+    const date=(y||selectedDay.slice(0,4))+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0')
+    const stamp=Date.parse(date+'T00:00:00Z')
+    if(!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(0,10)!==date)errors.push({line:i+1,message:'消息标题日期无效。'})
+    else if(rows.length&&date!==day)errors.push({line:i+1,message:'一次只导入同一天的记录。'})
+    else day=date
+   }
+   group=/出库|发货|送货/.test(action)?-1:1
+   continue
+  }
+  if(!group){errors.push({line:i+1,message:'请保留来货或出库标题。'});continue}
+  let info=line
+  if(/^\d[\d-]*(?:沙发|床架|床垫|餐椅)/.test(info)&&!/[张套件包个]$/.test(info)&&/^\s*\d{3,8}\s*色\s*[1-9]\d{0,5}\s*(?:套|张|件|个)\s*$/.test(source[i+1]||'')){
+   info+=' '+clean(source[++i])
+  }
+  const hit=/^(.*?)([1-9]\d{0,5})\s*(张|套|件|包|个)$/.exec(info)
+  if(!hit||!hit[1].trim()||/\d$/.test(hit[1])){errors.push({line:i+1,message:'无法安全识别数量和单位。'});continue}
+  const [,description,count,unit]=hit
+  const detail=/^([A-Z0-9]+(?:-[A-Z0-9]+)*)\s*(沙发|床架|床垫|餐椅)\s*(.*)$/i.exec(description.trim())
+  const extra=detail?.[3]||''
+  const color=/(?:^|[^\d])(\d{3,8})\s*色/.exec(extra)?.[1]||''
+  const size=/(\d+(?:\.\d+)?)\s*(米|mm|cm|m\b)/i.exec(extra)
+  const enlarged=/加大\s*(\d+)(?![\d.])/.exec(extra)?.[1]||''
+  const rem=extra.replace(/\d{3,8}\s*色/,'').replace(/(\d+(?:\.\d+)?)\s*(米|mm|cm|m\b)/i,'').replace(/加大\s*\d+/,'').trim()
+  rows.push({text:description.trim(),series,model:detail?.[1]?.toUpperCase()||'',type:detail?.[2]||'',color,
+   mm:size?Number(size[1])*({米:1000,m:1000,cm:10,mm:1}[size[2].toLowerCase()]):null,enlarged,rem,delta:group*Number(count),unit})
+ }
+ return {day,rows,errors}
+}
+
+
+'use strict'
+const $=id=>document.getElementById(id)
+const key='store-inventory.book.v1'
+const dayOf=ms=>new Date(ms+28800000).toISOString().slice(0,10)
+const timeOf=ms=>new Date(ms+28800000).toISOString().slice(0,16).replace('T',' ')
+const nowDay=()=>dayOf(Date.now())
+const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const blank=()=>({current:0,builtInCatalog:true,who:'',books:[{name:'本机账本',stock:[],logs:[],wechatImports:[]}]})
+const norm=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/g,'')
+let db,rev,unavailable=false,draft=null,stockLimit=50,flowLimit=50
+function load(){
+ try{
+  rev=localStorage.getItem(key)
+  db=rev?JSON.parse(rev):blank()
+  if(!Array.isArray(db.books)||!db.books[db.current]||!db.books.every(b=>Array.isArray(b.stock)&&Array.isArray(b.logs)))throw Error('bad book')
+  unavailable=false
+ }catch{
+  db=blank();unavailable=true
+  notify('无法读取本机账本。为避免覆盖旧账，已停止记账。')
+ }
+}
+function save(next){
+ if(unavailable)return false
+ try{
+  if(localStorage.getItem(key)!==rev){load();draw();notify('另一个窗口更新了账本，请重新预览。');return false}
+  const stored=JSON.stringify(next)
+  localStorage.setItem(key,stored);rev=stored;db=next
+  return true
+ }catch{notify('无法保存到本机，请检查浏览器存储。原账本没有被替换。');return false}
+}
+function book(){return db.books[db.current]}
+function notify(msg,good=false){
+ const n=$('notice')
+ n.textContent=msg;n.hidden=!msg;n.className=good?'ok':'error'
+}
+function signed(n){return (n>0?'+':'')+n}
+function bookViews(){
+ const b=book(),seen=new Set(b.logs.map(r=>r.code)),active=b.stock.filter(s=>s.qty!==0||seen.has(s.code)||s.label||s.wechatKey)
+ const output=active.map(s=>s)
+ const missingCodes=[...new Set(b.logs.map(r=>r.code))].filter(code=>!output.some(s=>s.code===code))
+ for(const code of missingCodes)output.push({code,qty:0})
+ const nameMap=new Map()
+ let legacy=0
+ for(const s of output){
+  const display=s.label||(s.name&&s.name!==s.code?[s.model,s.name,s.spec,s.color].filter(Boolean).join(' '):'')
+  nameMap.set(s.code,display||'旧账商品 '+String(++legacy).padStart(2,'0'))
+ }
+ return {active,nameMap}
+}
+function draw(){
+ const b=book(),{active,nameMap}=bookViews(),q=norm($('search').value).toLowerCase()
+ $('books').replaceChildren(...db.books.map((x,i)=>new Option(x.name||'账本 '+(i+1),String(i),i===db.current,i===db.current)))
+ $('bookNote').textContent=unavailable?'此浏览器账本不可读，已停止记账。':'数据只保存在本机浏览器。旧版只存了物料编号的记录会显示为「旧账商品」，数量与流水仍保留。'
+ const filtered=active.filter(r=>!q||norm(nameMap.get(r.code)).toLowerCase().includes(q)||norm(r.series).includes(q))
+ $('stockCount').textContent=filtered.length+' 项';$('flowCount').textContent=b.logs.length+' 条'
+ $('stockEmpty').hidden=filtered.length>0;$('flowEmpty').hidden=b.logs.length>0
+ $('moreStock').hidden=filtered.length<=stockLimit;$('moreFlow').hidden=b.logs.length<=flowLimit
+ $('stockRows').innerHTML=filtered.slice(0,stockLimit).map(r=>'<li><span class="name">'+escape(nameMap.get(r.code))+(r.series?'<small class="sub">'+escape(r.series)+'</small>':'')+'</span><strong class="num">'+escape(r.qty)+' '+escape(r.unit||'件')+'</strong></li>').join('')
+ const ordered=[...b.logs].sort((a,b)=>b.at-a.at)
+ $('flowRows').innerHTML=ordered.slice(0,flowLimit).map(r=>{
+  const item=b.stock.find(s=>s.code===r.code)
+  const valid=Number.isFinite(r.at)&&Math.abs(r.at)<8.63e15
+  return '<li><span class="name">'+escape(nameMap.get(r.code)||'旧账商品')+'<small class="sub">'+escape((valid?timeOf(r.at):'日期未记录')+(r.who?' · '+r.who:''))+'</small></span><strong class="num '+(r.delta>=0?'positive':'negative')+'">'+escape(signed(r.delta))+' '+escape(r.unit||item?.unit||'件')+'</strong></li>'
+ }).join('')
+ $('read').disabled=unavailable;$('backup').disabled=unavailable||!rev
+}
+function keyFor(r){
+ const mk=r.model?[r.model,r.type,r.color,r.mm,r.enlarged,r.rem.replace(/\s/g,''),r.unit]:[r.text.replace(/\s/g,''),r.unit]
+ const base=JSON.stringify(mk)
+ return {base,stable:JSON.stringify([r.series,base])}
+}
+function plan(raw,date,ref){
+ let expanded=raw.normalize('NFKC')
+ expanded=expanded.replace(/^\s*((?:采购)?入库|(?:销售)?出库|来货|到货|发货|送货)\s*:\s*(\S[^\n]*)$/gm,(_,t,d)=>t.replace(/^采购|^销售/,'')+'：\n'+d)
+ const parsed=readWechatDescription(expanded,date)
+ const b=book(),byId=new Map(b.stock.map(s=>[s.code,s])),staged=new Map(),updates=new Map(),errors=parsed.errors.map(e=>(e.line?'第 '+e.line+' 行：':'')+e.message),rows=[]
+ if(parsed.day>nowDay())errors.push('消息日期不能晚于今天。')
+ for(const r of parsed.rows){
+  if(hasFinancialText(r.text)){errors.push('有一条商品描述包含价格或金额，请删除后重试。');continue}
+  const {stable,base}=keyFor(r)
+  const matches=b.stock.filter(s=>s.wechatKey===stable||(!r.series&&s.wechatBase===base))
+  if(matches.length>1){errors.push(r.text+'：多个系列有同样的描述，请在标题里注明系列。');continue}
+  let item=matches[0]||staged.get(stable)||(!r.series?[...staged.values()].find(s=>s.wechatBase===base):null)
+  if(!item){
+   if(r.delta<0){errors.push(r.text+'：还没按该描述入库，不能直接出库。请核对系列、描述和单位。');continue}
+   const id='wx-'+crypto.randomUUID()
+   item={code:id,label:r.text,name:r.text,series:r.series,unit:r.unit,wechatKey:stable,wechatBase:base,qty:0}
+   staged.set(stable,item)
+   byId.set(id,item)
+  }
+  const before=updates.has(item.code)?updates.get(item.code):item.qty
+  const after=before+r.delta
+  if(!Number.isSafeInteger(after)||after<0||after>999999){errors.push(r.text+'：'+(after<0?'库存不足，现有 '+before+r.unit+'。':'数量超出范围。'))}
+  updates.set(item.code,after)
+  rows.push({code:item.code,label:r.text,unit:r.unit,delta:r.delta,before,after,isNew:staged.has(item.wechatKey)})
+ }
+ if(!rows.length&&!errors.length)errors.push('没有识别到出入库记录。请保留标题、商品描述、数量和单位。')
+ const stamp=JSON.stringify([parsed.day,ref,rows.map(r=>[r.code,r.delta]).sort((a,b)=>a[0].localeCompare(b[0])||a[1]-b[1])])
+ const duplicate=(b.wechatImports||[]).includes(stamp)
+ return {date:parsed.day,byId,staged,updates,errors,rows,stamp,duplicate}
+}
+function preview(){
+ notify('')
+ const raw=$('wechatText').value,who=$('wechatWho').value.trim(),date=$('wechatDay').value,ref=$('wechatRef').value.trim().normalize('NFKC')
+ if(!raw.trim()){$('wechatText').focus();return notify('请先把微信群原消息贴到「微信消息正文」。')}
+ if(!date||date>nowDay())return notify('请选择不晚于今天的日期。')
+ if(!who||hasFinancialText(who)||hasFinancialText(ref))return notify('请填写经手人，姓名和批次编号不要包含价格或金额。')
+ let d
+ try{d=plan(raw,date,ref)}catch{return notify('这段文字暂时无法安全识别，请确认标题和换行后重试。')}
+ draft={...d,rev,which:db.current,who}
+ $('reviewMeta').textContent=d.date+' · '+d.rows.length+' 条 · 新建 '+d.staged.size+' 项'
+ $('reviewRows').innerHTML=d.rows.map(r=>'<li><span class="name">'+escape(r.label)+'<small class="sub">'+(r.isNew?'新建 · ':'')+'库存 '+escape(r.before)+' → '+escape(r.after)+' '+escape(r.unit)+'</small></span><strong class="num '+(r.delta>0?'positive':'negative')+'">'+signed(r.delta)+' '+escape(r.unit)+'</strong></li>').join('')
+ const msg=d.duplicate?'同一批记录已导入，不会重复记账。若确为另一批，请填不同的批次编号。':d.errors.join('；')
+ $('reviewError').textContent=msg;$('reviewError').hidden=!msg;$('apply').hidden=!!msg||!d.rows.length
+ $('review').hidden=false;$('reviewTitle').focus();$('review').scrollIntoView({block:'nearest'})
+}
+function apply(){
+ const d=draft
+ if(!d||d.which!==db.current||d.rev!==rev||d.duplicate||d.errors.length||!d.rows.length)return
+ const old=book(),stock=old.stock.map(x=>d.updates.has(x.code)?{...x,qty:d.updates.get(x.code)}:x)
+ for(const x of d.staged.values())stock.push({...x,qty:d.updates.get(x.code)})
+ const at=d.date===nowDay()?Date.now():Date.parse(d.date+'T12:00:00+08:00')
+ const added=d.rows.map((r,i)=>({code:r.code,delta:r.delta,after:r.after,at:at+i,kind:r.delta>0?'入库':'出库',reason:'微信文字导入',who:d.who,unit:r.unit,note:''})).reverse()
+ const books=db.books.slice()
+ books[db.current]={...old,stock,logs:[...added,...old.logs],wechatImports:[...(old.wechatImports||[]),d.stamp]}
+ if(!save({...db,books,who:d.who})){clearPreview();return}
+ clearPreview();$('wechatText').value='';$('wechatRef').value='';draw();notify('已更新 '+added.length+' 条出入库记录。',true)
+}
+function clearPreview(){draft=null;$('review').hidden=true}
+function backup(){
+ if(!rev||unavailable)return
+ const file=new Blob([rev],{type:'application/json'}),url=URL.createObjectURL(file)
+ const a=document.createElement('a');a.href=url;a.download='门店进销存-完整账本-'+nowDay()+'.json';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+$('read').onclick=preview
+$('apply').onclick=apply
+$('back').onclick=()=>{clearPreview();$('wechatText').focus()}
+$('backup').onclick=backup
+$('search').oninput=()=>{stockLimit=50;draw()}
+$('moreStock').onclick=()=>{stockLimit+=50;draw()}
+$('moreFlow').onclick=()=>{flowLimit+=50;draw()}
+$('books').onchange=e=>{const n=Number(e.target.value);clearPreview();if(!unavailable&&db.books[n]&&n!==db.current)save({...db,current:n});stockLimit=50;flowLimit=50;draw()}
+for(const id of ['wechatText','wechatDay','wechatWho','wechatRef'])$(id).addEventListener('input',clearPreview)
+$('wechatRef').addEventListener('paste',ev=>{
+ const s=ev.clipboardData?.getData('text/plain')||''
+ if(!/[\r\n]/.test(s.trim()))return
+ ev.preventDefault()
+ if(!$('wechatText').value.trim()&&s.length<=18000){$('wechatText').value=s;$('wechatRef').closest('details').open=false;notify('已把整段消息放进正文框。',true)}
+ else notify('正文框已有内容，或粘贴内容超过长度，请先检查正文框。')
+ clearPreview();$('wechatText').focus()
+})
+window.addEventListener('storage',e=>{if(e.key===key){clearPreview();load();draw()}})
+load();$('wechatDay').value=nowDay();$('wechatDay').max=nowDay();$('wechatWho').value=db.who||'';draw()
+</script></body></html>
