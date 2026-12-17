@@ -1,6 +1,6 @@
 # 门店进销存 · 微信记账
 
-[打开门店进销存](https://liuchenxiwt798-collab.github.io/store-inventory/)
+[打开门店进销存](https://liuchenxiwt798-collab.github.io/store-inventory-app/)
 
 把微信群里的出入库消息粘贴进去，预览确认后记入本机账本。网站不预装商品目录、物料编码对应表或图片。
 
