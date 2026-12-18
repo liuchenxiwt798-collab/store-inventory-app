@@ -381,6 +381,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 <dialog id="entry" class="wechatImportDialog" aria-labelledby="importTitle"><div class="modalHead"><h1 id="importTitle">导入微信记录</h1><form method="dialog"><button type="submit" class="icon" aria-label="关闭"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></form></div><div class="modalBody">
 <section id="edit"><div class="field"><label for="wechatText">微信消息正文（必填）</label><textarea id="wechatText" maxlength="18000" rows="7" placeholder="把微信群原文整段粘贴到这里，保留标题和换行。"></textarea></div>
 <p class="hint" id="inputGuide">保留标题和换行，核对后才更新库存。</p>
+<details class="wechatOptions" id="wechatStockHelp"><summary>遇到没录过的型号怎么办？</summary>
+<p class="hint"><strong>入库：</strong>不用提前建商品。原样粘贴微信消息，点「识别并预览」，为这一条选择「确认这是新商品，按原描述新建」，再点「确认这条对应关系」。核对后点「确认更新库存」，系统会新建商品并记入这次来货数量。</p>
+<p class="hint"><strong>出库：</strong>如果只是同一商品的不同叫法，先在预览里选对库存商品，再确认更新。记账后会记住这个叫法，下次可复用。系统不会按相似名称自动扣货。如果商品确实不在账本里，要先补录正确的期初数量或实际入库，再导入出库记录。</p>
+</details>
 <div class="field"><label for="wechatDay">备用日期（北京时间）</label><input id="wechatDay" type="date"></div><div class="field"><label for="wechatWho">经手人</label><input id="wechatWho" maxlength="18" placeholder="录入人"></div>
 <details class="wechatOptions"><summary>可选：填写批次编号</summary><div class="field"><label for="wechatRef">批次编号</label><input id="wechatRef" maxlength="40" placeholder="只用于区分内容完全一样的不同批次"></div></details>
 <button class="primary wideBtn" id="read" type="button">识别并预览</button></section>
